@@ -6,12 +6,16 @@ single-host deployments.
 ```ts
 import {
   localProtectedReceiptStore,
+  localSecureTransferRevocationStore,
   localSecureTransferStore,
 } from "@absolutejs/secure-transfer-local";
 
 const store = localSecureTransferStore({ root: "/srv/private/ciphertext" });
 const receiptStore = localProtectedReceiptStore({
   root: "/srv/private/ciphertext",
+});
+const revocations = localSecureTransferRevocationStore({
+  root: "/srv/private/policy",
 });
 ```
 
@@ -28,3 +32,8 @@ The receipt store persists only bytes already protected by a
 `SecureTransferReceiptProtector`. It uses cross-process lock directories, lease
 expiry, version checks, and atomic rename. Run `sweepExpiredReceipts()` for
 abandoned resumable-upload state.
+
+The revocation store creates immutable SHA-256 descriptor tombstones without
+placing transfer IDs in paths or plaintext files. Use a policy root protected
+from ciphertext-storage credentials. Run `sweepExpiredRevocations()` repeatedly
+with its cursor only after each tombstone's required retention has ended.

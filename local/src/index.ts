@@ -17,6 +17,8 @@ import {
 
 export { localProtectedReceiptStore } from "./receipts";
 export type { LocalProtectedReceiptStoreOptions } from "./receipts";
+export { localSecureTransferRevocationStore } from "./revocations";
+export type { LocalSecureTransferRevocationStoreOptions } from "./revocations";
 
 export type LocalSecureTransferStoreOptions = {
   readonly id?: string;

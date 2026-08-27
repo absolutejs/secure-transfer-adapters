@@ -11,6 +11,9 @@ Interchangeable storage adapters for
 Both packages implement bounded, repeatable expiry sweeps for ciphertext left by
 crashed uploads. They deliberately do not emulate conditional creation with a
 `HEAD` followed by `PUT`; that sequence has a time-of-check/time-of-use race.
+They also provide trusted revocation stores with immutable, opaque tombstones
+and bounded retention sweeps. Keep their policy state separately permissioned
+from untrusted ciphertext storage.
 
 The S3 behavior follows AWS's
 [conditional-write guidance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html).

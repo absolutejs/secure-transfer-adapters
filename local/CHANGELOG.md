@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Add immutable, opaque local revocation tombstones bound to descriptor and
+  transfer hashes.
+- Add bounded, cursor-based revocation-retention drills.
+
 ## 0.1.0
 
 - Add protected resumable-receipt persistence with cross-process leases,

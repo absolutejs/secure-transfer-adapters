@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localProtectedReceiptStore, localSecureTransferStore } from "../src";
+import {
+  localProtectedReceiptStore,
+  localSecureTransferRevocationStore,
+  localSecureTransferStore,
+} from "../src";
 
 const roots: string[] = [];
 
@@ -191,5 +195,71 @@ describe("local protected receipt storage", () => {
         receiptId: "live",
       }),
     ).toMatchObject({ status: "acquired" });
+  });
+});
+
+describe("local revocation storage", () => {
+  test("creates opaque immutable tombstones and sweeps only ended retention", async () => {
+    const { root } = await surface();
+    const store = localSecureTransferRevocationStore({ root });
+    const expiredHash = new Uint8Array(32).fill(1);
+    const liveHash = new Uint8Array(32).fill(2);
+    expect(
+      await store.put({
+        descriptorHash: expiredHash,
+        retainUntil: 500,
+        revokedAt: 100,
+        transferId: "private-transfer-id",
+      }),
+    ).toBe("created");
+    expect(
+      await store.put({
+        descriptorHash: expiredHash,
+        retainUntil: 900,
+        revokedAt: 200,
+        transferId: "private-transfer-id",
+      }),
+    ).toBe("exists");
+    await store.put({
+      descriptorHash: liveHash,
+      retainUntil: 2_000,
+      revokedAt: 100,
+      transferId: "live-transfer",
+    });
+    expect(
+      await store.has({
+        descriptorHash: expiredHash,
+        transferId: "private-transfer-id",
+      }),
+    ).toBe(true);
+    expect(
+      await store.has({
+        descriptorHash: expiredHash,
+        transferId: "wrong-transfer",
+      }),
+    ).toBe(false);
+    expect(
+      JSON.stringify(await readdir(root, { recursive: true })),
+    ).not.toContain("private-transfer-id");
+
+    let cursor: string | undefined;
+    let removed = 0;
+    let result;
+    do {
+      result = await store.sweepExpiredRevocations({
+        ...(cursor === undefined ? {} : { cursor }),
+        maximumRevocations: 1,
+        retainUntilOrBefore: 1_000,
+      });
+      cursor = result.cursor;
+      removed += result.removedRevocations;
+    } while (result.truncated);
+    expect(removed).toBe(1);
+    expect(
+      await store.has({
+        descriptorHash: liveHash,
+        transferId: "live-transfer",
+      }),
+    ).toBe(true);
   });
 });
