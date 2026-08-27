@@ -108,7 +108,11 @@ export const s3SecureTransferRevocationStore = (
             Key: keyFor(descriptorHash),
           }),
         );
-        return head.Metadata?.[TRANSFER_HASH] === transferHash(transferId);
+        if (head.Metadata?.[TRANSFER_HASH] !== transferHash(transferId))
+          throw new SecureTransferProtocolError(
+            "Revocation tombstone transfer binding does not match.",
+          );
+        return true;
       } catch (error) {
         if (isNotFound(error)) return false;
         throw error;

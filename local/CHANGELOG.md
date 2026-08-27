@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Fail closed when a stored descriptor tombstone does not match the requested
+  transfer binding.
+
 ## 0.2.0
 
 - Add immutable, opaque local revocation tombstones bound to descriptor and

@@ -368,12 +368,12 @@ describe("S3 revocation storage", () => {
         transferId: "private-transfer-id",
       }),
     ).toBe(true);
-    expect(
-      await store.has({
+    await expect(
+      store.has({
         descriptorHash: expiredHash,
         transferId: "wrong-transfer",
       }),
-    ).toBe(false);
+    ).rejects.toThrow("binding does not match");
 
     let cursor: string | undefined;
     let removed = 0;

@@ -232,12 +232,12 @@ describe("local revocation storage", () => {
         transferId: "private-transfer-id",
       }),
     ).toBe(true);
-    expect(
-      await store.has({
+    await expect(
+      store.has({
         descriptorHash: expiredHash,
         transferId: "wrong-transfer",
       }),
-    ).toBe(false);
+    ).rejects.toThrow("binding does not match");
     expect(
       JSON.stringify(await readdir(root, { recursive: true })),
     ).not.toContain("private-transfer-id");

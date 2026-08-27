@@ -106,7 +106,11 @@ export const localSecureTransferRevocationStore = (
         const stored = parse(
           new Uint8Array(await readFile(pathFor(descriptorHash))),
         );
-        return stored.transferHash === transferHash(transferId);
+        if (stored.transferHash !== transferHash(transferId))
+          throw new SecureTransferProtocolError(
+            "Revocation tombstone transfer binding does not match.",
+          );
+        return true;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
         throw error;
