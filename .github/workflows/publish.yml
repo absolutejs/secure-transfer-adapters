@@ -4,7 +4,7 @@
 # roll it out with publishing/rollout.ts rather than editing a copy.
 #
 # There is no npm token. npm trusts this exact repository, workflow file and
-# the `npm-publish` environment, which only master can deploy to, and each run
+# the `npm-publish` environment, which only main can deploy to, and each run
 # mints a credential that lasts minutes; npm attaches provenance on its own
 # for public repositories. The build job installs dependencies
 # but cannot mint one; the publish job can, but never installs anything, so no
@@ -13,7 +13,7 @@ name: Publish
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - package.json
       - '*/package.json'
