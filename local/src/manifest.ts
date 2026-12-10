@@ -1,5 +1,5 @@
 import { defineManifest } from "@absolutejs/manifest";
-import { Type } from "typebox";
+import { Type } from "@sinclair/typebox";
 
 export const manifest = defineManifest<{ id?: string; root?: string }>()({
   contract: 2,

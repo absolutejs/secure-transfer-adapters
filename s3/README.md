@@ -8,6 +8,7 @@ with that service's endpoint and credentials.
 import { S3Client } from "@aws-sdk/client-s3";
 import {
   s3ProtectedReceiptStore,
+  s3SecureTransferRevocationStore,
   s3SecureTransferStore,
 } from "@absolutejs/secure-transfer-s3";
 
@@ -21,6 +22,10 @@ const receiptStore = s3ProtectedReceiptStore({
   client: new S3Client({ region: "us-east-1" }),
   prefix: "secure-transfer/",
 });
+const revocations = s3SecureTransferRevocationStore({
+  bucket: "trusted-transfer-policy",
+  client: new S3Client({ region: "us-east-1" }),
+});
 ```
 
 Writes use `If-None-Match: *`; a precondition failure becomes `"exists"` and is
@@ -33,6 +38,11 @@ Protected receipts use ETags as compare-and-swap versions. Lease acquisition and
 checkpoint updates use `If-Match`; creation uses `If-None-Match: *`. Completion
 first installs a conditional tombstone so a stale resumer cannot revive state,
 then removes it. Run `sweepExpiredReceipts()` for abandoned receipt state.
+
+Revocation tombstones use conditional create-only writes, opaque SHA-256 keys,
+and required-retention metadata. Prefer a separately permissioned policy bucket;
+download authorization fails safely only when clients can trust this state. Run
+`sweepExpiredRevocations()` until its cursor is exhausted after retention ends.
 
 Cloud credentials and paid object storage are bring-your-own. Managed credentials
 and scheduled lifecycle operations belong in AbsoluteJS PaaS.

@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true
   },
   "exclude": ["dist", "node_modules"],
-  "include": ["changelog/**/*", "src/**/*", "tests/**/*"]
+  "include": ["src/**/*", "tests/**/*"]
 }

@@ -14,6 +14,8 @@ import {
 } from "@absolutejs/secure-transfer";
 
 export { s3ProtectedReceiptStore } from "./receipts";
+export { s3SecureTransferRevocationStore } from "./revocations";
+export type { S3SecureTransferRevocationStoreOptions } from "./revocations";
 
 export type S3SecureTransferStoreOptions = {
   readonly bucket: string;
