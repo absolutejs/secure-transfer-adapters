@@ -39,6 +39,11 @@ checkpoint updates use `If-Match`; creation uses `If-None-Match: *`. Completion
 first installs a conditional tombstone so a stale resumer cannot revive state,
 then removes it. Run `sweepExpiredReceipts()` for abandoned receipt state.
 
+A bucket that doesn't exist, or can't be seen with these credentials, throws
+`SecureTransferConfigurationError`. It is never read as an empty store. Revocation
+checks use `GetObject` on the empty tombstone, not `HeadObject`. A HEAD error has
+no body, so S3 can't tell a missing bucket from a missing tombstone there.
+
 Revocation tombstones use conditional create-only writes, opaque SHA-256 keys,
 and required-retention metadata. Prefer a separately permissioned policy bucket;
 download authorization fails safely only when clients can trust this state. Run

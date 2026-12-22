@@ -70,10 +70,23 @@ const isPreconditionFailed = (error: unknown): boolean =>
   isStatus(error, 412) ||
   (error instanceof Error && error.name === "PreconditionFailed");
 
+/* A missing bucket answers 404 too: it must never read as "this object isn't
+ * there", or a deleted or misnamed bucket makes every revocation check say
+ * "not revoked". */
+const isMissingBucket = (error: unknown): boolean =>
+  error instanceof Error && error.name === "NoSuchBucket";
+
 const isNotFound = (error: unknown): boolean =>
-  isStatus(error, 404) ||
-  (error instanceof Error &&
-    (error.name === "NoSuchKey" || error.name === "NotFound"));
+  !isMissingBucket(error) &&
+  (isStatus(error, 404) ||
+    (error instanceof Error &&
+      (error.name === "NoSuchKey" || error.name === "NotFound")));
+
+const missingBucket = (bucket: string, error: unknown) =>
+  new SecureTransferConfigurationError(
+    `S3 bucket ${bucket} does not exist or is not reachable with these credentials.`,
+    { cause: error },
+  );
 
 const normalizePrefix = (prefix: string): string => {
   const trimmed = prefix.replace(/^\/+|\/+$/gu, "");
@@ -132,6 +145,7 @@ export const s3SecureTransferStore = (
           );
         return new Uint8Array(await output.Body.transformToByteArray());
       } catch (error) {
+        if (isMissingBucket(error)) throw missingBucket(options.bucket, error);
         if (isNotFound(error)) return undefined;
         throw error;
       }

@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-transfer-local",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Atomic local-filesystem storage adapter for @absolutejs/secure-transfer.",
   "type": "module",
   "license": "Apache-2.0",

@@ -14,6 +14,7 @@ import {
   SecureTransferProtocolError,
   type SecureTransferProtectedReceiptLifecycleStore,
 } from "@absolutejs/secure-transfer";
+import { requireRoot } from "./root";
 
 export type LocalProtectedReceiptStoreOptions = {
   readonly id?: string;
@@ -140,7 +141,8 @@ export const localProtectedReceiptStore = (
     throw new SecureTransferConfigurationError(
       "Local receipt lock limits must be positive integers.",
     );
-  const directory = join(resolve(options.root), ".receipts");
+  const configuredRoot = resolve(options.root);
+  const directory = join(configuredRoot, ".receipts");
 
   const paths = (receiptId: string) => {
     const hash = hashReceiptId(receiptId);
@@ -156,8 +158,9 @@ export const localProtectedReceiptStore = (
     try {
       return parseState(await readFile(path, "utf8"));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      await requireRoot(configuredRoot);
+      return undefined;
     }
   };
 

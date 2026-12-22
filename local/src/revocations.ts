@@ -13,6 +13,7 @@ import {
   SecureTransferProtocolError,
   type SecureTransferRevocationLifecycleStore,
 } from "@absolutejs/secure-transfer";
+import { requireRoot } from "./root";
 
 export type LocalSecureTransferRevocationStoreOptions = {
   readonly id?: string;
@@ -92,7 +93,8 @@ export const localSecureTransferRevocationStore = (
 ): SecureTransferRevocationLifecycleStore => {
   if (options.root.trim().length === 0)
     throw new SecureTransferConfigurationError("root must not be empty.");
-  const root = join(resolve(options.root), ".revocations");
+  const configuredRoot = resolve(options.root);
+  const root = join(configuredRoot, ".revocations");
   const id = options.id ?? "secure-transfer-revocations.local";
   if (id.trim().length === 0)
     throw new SecureTransferConfigurationError("store id must not be empty.");
@@ -112,7 +114,11 @@ export const localSecureTransferRevocationStore = (
           );
         return true;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+          // Never "not revoked" because the store isn't there.
+          await requireRoot(configuredRoot);
+          return false;
+        }
         throw error;
       }
     },
@@ -158,9 +164,10 @@ export const localSecureTransferRevocationStore = (
         throw new SecureTransferProtocolError(
           "maximumRevocations must be a positive safe integer.",
         );
-      const names = await readdir(root).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-        throw error;
+      const names = await readdir(root).catch(async (error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        await requireRoot(configuredRoot);
+        return [];
       });
       const eligible = names
         .filter(

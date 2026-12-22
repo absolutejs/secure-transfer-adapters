@@ -10,7 +10,7 @@
     },
     "local": {
       "name": "@absolutejs/secure-transfer-local",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",
@@ -28,7 +28,7 @@
     },
     "s3": {
       "name": "@absolutejs/secure-transfer-s3",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "dependencies": {
         "@absolutejs/manifest": "^0.10.0",
         "typebox": "^1.4.8",

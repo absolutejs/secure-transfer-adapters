@@ -36,10 +36,16 @@ const statusOf = (error: unknown): number | undefined => {
   return error.$metadata.httpStatusCode as number | undefined;
 };
 
+/* A missing bucket answers 404 too: it must never read as "this receipt isn't
+ * there". */
+const isMissingBucket = (error: unknown): boolean =>
+  error instanceof Error && error.name === "NoSuchBucket";
+
 const isNotFound = (error: unknown): boolean =>
-  statusOf(error) === 404 ||
-  (error instanceof Error &&
-    (error.name === "NoSuchKey" || error.name === "NotFound"));
+  !isMissingBucket(error) &&
+  (statusOf(error) === 404 ||
+    (error instanceof Error &&
+      (error.name === "NoSuchKey" || error.name === "NotFound")));
 
 const isConflict = (error: unknown): boolean =>
   statusOf(error) === 409 ||
@@ -153,6 +159,11 @@ export const s3ProtectedReceiptStore = (
         version: output.ETag,
       };
     } catch (error) {
+      if (isMissingBucket(error))
+        throw new SecureTransferConfigurationError(
+          `S3 bucket ${options.bucket} does not exist or is not reachable with these credentials.`,
+          { cause: error },
+        );
       if (isNotFound(error)) return undefined;
       throw error;
     }
