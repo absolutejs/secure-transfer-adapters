@@ -14,6 +14,7 @@ import {
   SecureTransferProtocolError,
   type SecureTransferLifecycleStore,
 } from "@absolutejs/secure-transfer";
+import { requireRoot } from "./root";
 
 export { localProtectedReceiptStore } from "./receipts";
 export type { LocalProtectedReceiptStoreOptions } from "./receipts";
@@ -108,8 +109,9 @@ const recordPaths = async function* (
   try {
     directories = await readdir(root, { withFileTypes: true });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
-    throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    await requireRoot(root);
+    return;
   }
   directories.sort((left, right) => left.name.localeCompare(right.name));
   for (const directory of directories) {
@@ -155,9 +157,9 @@ export const localSecureTransferStore = (
       try {
         return parseRecord(new Uint8Array(await readFile(path))).bytes;
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT")
-          return undefined;
-        throw error;
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        await requireRoot(root);
+        return undefined;
       }
     },
     putRecord: async ({ bytes, expiresAt, recordIndex, transferId }) => {

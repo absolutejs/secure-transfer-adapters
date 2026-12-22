@@ -263,3 +263,37 @@ describe("local revocation storage", () => {
     ).toBe(true);
   });
 });
+
+describe("a root that isn't there is never an empty store", () => {
+  const hash = new Uint8Array(32).fill(7);
+
+  test("a revocation check on a missing root (an unmounted volume, a typo) throws instead of saying 'not revoked'", async () => {
+    const { root } = await surface();
+    const store = localSecureTransferRevocationStore({
+      root: join(root, "not-mounted"),
+    });
+    expect(
+      await store
+        .has({ descriptorHash: hash, transferId: "transfer-one" })
+        .catch((caught: unknown) => caught),
+    ).toMatchObject({ name: "SecureTransferConfigurationError" });
+  });
+
+  test("record reads on a missing root throw instead of 'not found'", async () => {
+    const { root } = await surface();
+    const store = localSecureTransferStore({ root: join(root, "typo") });
+    expect(
+      await store
+        .getRecord({ recordIndex: 0, transferId: "transfer-one" })
+        .catch((caught: unknown) => caught),
+    ).toMatchObject({ name: "SecureTransferConfigurationError" });
+  });
+
+  test("a root that exists with nothing revoked yet is still 'not revoked'", async () => {
+    const { root } = await surface();
+    const store = localSecureTransferRevocationStore({ root });
+    expect(
+      await store.has({ descriptorHash: hash, transferId: "transfer-one" }),
+    ).toBe(false);
+  });
+});

@@ -37,3 +37,8 @@ The revocation store creates immutable SHA-256 descriptor tombstones without
 placing transfer IDs in paths or plaintext files. Use a policy root protected
 from ciphertext-storage credentials. Run `sweepExpiredRevocations()` repeatedly
 with its cursor only after each tombstone's required retention has ended.
+
+Create each `root` before the app starts. A file that isn't there means "not
+stored" only when its root exists, so a missing root (a typo, or a volume that
+isn't mounted yet) throws `SecureTransferConfigurationError`. It never makes a
+revocation check answer "not revoked" or a read answer "not found".

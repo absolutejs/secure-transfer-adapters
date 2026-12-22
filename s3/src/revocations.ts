@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -63,10 +64,23 @@ const isStatus = (error: unknown, status: number): boolean =>
   "httpStatusCode" in error.$metadata &&
   error.$metadata.httpStatusCode === status;
 
+/* A missing bucket answers 404 too: it must never read as "this object isn't
+ * there", or a deleted or misnamed bucket makes every revocation check say
+ * "not revoked". */
+const isMissingBucket = (error: unknown): boolean =>
+  error instanceof Error && error.name === "NoSuchBucket";
+
 const isNotFound = (error: unknown): boolean =>
-  isStatus(error, 404) ||
-  (error instanceof Error &&
-    (error.name === "NoSuchKey" || error.name === "NotFound"));
+  !isMissingBucket(error) &&
+  (isStatus(error, 404) ||
+    (error instanceof Error &&
+      (error.name === "NoSuchKey" || error.name === "NotFound")));
+
+const missingBucket = (bucket: string, error: unknown) =>
+  new SecureTransferConfigurationError(
+    `S3 bucket ${bucket} does not exist or is not reachable with these credentials.`,
+    { cause: error },
+  );
 
 const isPreconditionFailed = (error: unknown): boolean =>
   isStatus(error, 412) ||
@@ -102,18 +116,24 @@ export const s3SecureTransferRevocationStore = (
     id,
     has: async ({ descriptorHash, transferId }) => {
       try {
+        // GET, not HEAD: a HEAD error has no body, so a missing bucket and a
+        // missing tombstone both arrive as a bare 404 "NotFound". GET names
+        // them (NoSuchBucket, NoSuchKey), and tombstones are empty.
         const head = await options.client.send(
-          new HeadObjectCommand({
+          new GetObjectCommand({
             Bucket: options.bucket,
             Key: keyFor(descriptorHash),
           }),
         );
+        await head.Body?.transformToByteArray();
         if (head.Metadata?.[TRANSFER_HASH] !== transferHash(transferId))
           throw new SecureTransferProtocolError(
             "Revocation tombstone transfer binding does not match.",
           );
         return true;
       } catch (error) {
+        // Never "not revoked" because the store can't be read.
+        if (isMissingBucket(error)) throw missingBucket(options.bucket, error);
         if (isNotFound(error)) return false;
         throw error;
       }

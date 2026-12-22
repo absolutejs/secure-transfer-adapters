@@ -407,3 +407,57 @@ describe("S3 revocation storage", () => {
     );
   });
 });
+
+describe("a bucket that can't be read is never an empty store", () => {
+  const goneBucket = () => {
+    const sent: string[] = [];
+    const client = {
+      send: async (command: unknown) => {
+        sent.push((command as object).constructor.name);
+        // HEAD has no error body: S3 answers a missing bucket with a bare
+        // 404 "NotFound", the same as a missing object. GET names it.
+        if (command instanceof HeadObjectCommand)
+          throw Object.assign(new Error("missing"), {
+            $metadata: { httpStatusCode: 404 },
+            name: "NotFound",
+          });
+        throw Object.assign(new Error("The specified bucket does not exist"), {
+          $metadata: { httpStatusCode: 404 },
+          name: "NoSuchBucket",
+        });
+      },
+    } as unknown as Pick<S3Client, "send">;
+    return { client, sent };
+  };
+  const hash = new Uint8Array(32).fill(7);
+
+  test("a revocation check on a deleted bucket throws instead of saying 'not revoked'", async () => {
+    const { client, sent } = goneBucket();
+    const store = s3SecureTransferRevocationStore({ bucket: "policy", client });
+    const error = await store
+      .has({ descriptorHash: hash, transferId: "transfer-one" })
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ name: "SecureTransferConfigurationError" });
+    expect(sent).toEqual(["GetObjectCommand"]);
+  });
+
+  test("record and receipt reads on a deleted bucket throw instead of 'not found'", async () => {
+    const { client } = goneBucket();
+    const records = s3SecureTransferStore({ bucket: "ciphertext", client });
+    expect(
+      await records
+        .getRecord({ recordIndex: 0, transferId: "transfer-one" })
+        .catch((caught: unknown) => caught),
+    ).toMatchObject({ name: "SecureTransferConfigurationError" });
+  });
+
+  test("a missing tombstone in a bucket that exists is still 'not revoked'", async () => {
+    const store = s3SecureTransferRevocationStore({
+      bucket: "policy",
+      client: fakeS3().client,
+    });
+    expect(
+      await store.has({ descriptorHash: hash, transferId: "transfer-one" }),
+    ).toBe(false);
+  });
+});
