@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-transfer-local",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Atomic local-filesystem storage adapter for @absolutejs/secure-transfer.",
   "type": "module",
   "license": "Apache-2.0",
@@ -56,11 +56,11 @@
     "typebox": "^1.4.8"
   },
   "peerDependencies": {
-    "@absolutejs/secure-transfer": ">=0.2.0 <0.5"
+    "@absolutejs/secure-transfer": ">=0.5.0 <0.6"
   },
   "devDependencies": {
     "@absolutejs/changelog": "^0.10.0",
-    "@absolutejs/secure-transfer": "0.4.0",
+    "@absolutejs/secure-transfer": "0.5.0",
     "@types/bun": "1.3.14",
     "prettier": "3.9.0",
     "typescript": "5.9.3"

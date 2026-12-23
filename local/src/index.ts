@@ -6,6 +6,7 @@ import {
   readdir,
   rm,
   unlink,
+  lstat,
   writeFile,
 } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
@@ -185,10 +186,22 @@ export const localSecureTransferStore = (
       }
     },
     removeTransfer: async (transferId) => {
-      await rm(transferDirectory(root, transferId), {
+      await requireRoot(root);
+      const target = transferDirectory(root, transferId);
+      await rm(target, {
         force: true,
         recursive: true,
       });
+      await requireRoot(root);
+      try {
+        await lstat(target);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+        throw error;
+      }
+      throw new SecureTransferProtocolError(
+        "Local deletion was not confirmed.",
+      );
     },
     sweepExpired: async ({ cursor, expiresAtOrBefore, maximumRecords }) => {
       requireExpiry(expiresAtOrBefore);
@@ -223,9 +236,12 @@ export const localSecureTransferStore = (
             "Stored secure-transfer temporary record has an invalid expiry.",
           );
         if (expiry <= expiresAtOrBefore) {
-          await unlink(path).catch((error: unknown) => {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-          });
+          try {
+            await unlink(path);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+            throw error;
+          }
           removedRecords += 1;
         }
       }

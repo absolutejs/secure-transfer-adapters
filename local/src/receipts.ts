@@ -5,7 +5,6 @@ import {
   readdir,
   rename,
   rm,
-  stat,
   writeFile,
 } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -185,29 +184,21 @@ export const localProtectedReceiptStore = (
     action: () => Promise<Value>,
   ): Promise<Value> => {
     await mkdir(directory, { recursive: true, mode: 0o700 });
-    for (let attempt = 0; attempt < maximumLockAttempts; attempt += 1) {
+    const started = Date.now();
+    for (let attempt = 0; attempt < maximumLockAttempts; attempt++) {
       try {
         await mkdir(lockPath, { mode: 0o700 });
-        try {
-          return await action();
-        } finally {
-          await rm(lockPath, { force: true, recursive: true }).catch(
-            () => undefined,
-          );
-        }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        const lockStat = await stat(lockPath).catch(() => undefined);
-        if (
-          lockStat !== undefined &&
-          Date.now() - lockStat.mtimeMs > lockTimeoutMs
-        ) {
-          await rm(lockPath, { force: true, recursive: true }).catch(
-            () => undefined,
-          );
-          continue;
-        }
-        await delay(lockRetryMs);
+        const left = lockTimeoutMs - (Date.now() - started);
+        if (left <= 0) break;
+        await delay(Math.min(lockRetryMs, left));
+        continue;
+      }
+      try {
+        return await action();
+      } finally {
+        await rm(lockPath, { recursive: true });
       }
     }
     throw new SecureTransferProtocolError(
@@ -356,7 +347,7 @@ export const localProtectedReceiptStore = (
       const names = (await readdir(directory))
         .filter(
           (name) =>
-            name.endsWith(RECEIPT_SUFFIX) &&
+            /^[0-9a-f]{64}\.receipt\.json$/u.test(name) &&
             (cursor === undefined || name > cursor),
         )
         .sort();
@@ -364,11 +355,16 @@ export const localProtectedReceiptStore = (
       let removedReceipts = 0;
       for (const name of selected) {
         const path = join(directory, name);
-        const state = await readState(path);
-        if (state !== undefined && state.expiresAt <= expiresAtOrBefore) {
-          await rm(path, { force: true });
-          removedReceipts += 1;
-        }
+        await withLock(
+          path.slice(0, -RECEIPT_SUFFIX.length) + ".lock",
+          async () => {
+            const state = await readState(path);
+            if (state && state.expiresAt <= expiresAtOrBefore) {
+              await rm(path);
+              removedReceipts++;
+            }
+          },
+        );
       }
       const truncated = names.length > selected.length;
       return {

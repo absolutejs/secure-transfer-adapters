@@ -1,6 +1,6 @@
+import { checkPage, removeExact } from "./deletion";
 import { createHash } from "node:crypto";
 import {
-  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -187,11 +187,16 @@ export const s3SecureTransferRevocationStore = (
           Prefix: prefix,
         }),
       );
+      checkPage(page, prefix, cursor, maximumRevocations);
       let examinedRevocations = 0;
       let removedRevocations = 0;
       for (const object of page.Contents ?? []) {
         if (object.Key === undefined || !object.Key.endsWith(".revocation"))
           continue;
+        if (
+          !/^[a-f0-9]{64}\.revocation$/u.test(object.Key.slice(prefix.length))
+        )
+          throw new SecureTransferProtocolError("Unexpected S3 object name.");
         examinedRevocations += 1;
         try {
           const head = await options.client.send(
@@ -206,12 +211,7 @@ export const s3SecureTransferRevocationStore = (
               `S3 revocation ${object.Key} lacks valid retention metadata.`,
             );
           if (retainUntil <= retainUntilOrBefore) {
-            await options.client.send(
-              new DeleteObjectCommand({
-                Bucket: options.bucket,
-                Key: object.Key,
-              }),
-            );
+            await removeExact(options, object.Key, head.ETag);
             removedRevocations += 1;
           }
         } catch (error) {

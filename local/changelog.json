@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"summary": "Serialize receipt sweeps, preserve paused workers and verify local removal.",
+					"migration": {
+						"instruction": "Stop old workers. Review abandoned lock directories offline and configure a mounted tenant root before cutover.",
+						"manual": true
+					},
+					"symbols": [
+						"localProtectedReceiptStore",
+						"localSecureTransferStore"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.4.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Verify compatibility with Secure Transfer 0.4 and its protected completion receipts."
 				}

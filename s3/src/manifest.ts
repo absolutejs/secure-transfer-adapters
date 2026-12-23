@@ -9,8 +9,8 @@ export const manifest = defineManifest<{
   contract: 2,
   requires: {
     peers: [
-      { name: "@absolutejs/secure-transfer", range: ">=0.2.0 <0.5" },
-      { name: "@aws-sdk/client-s3", range: ">=3.700.0 <4" },
+      { name: "@absolutejs/secure-transfer", range: ">=0.5.0 <0.6" },
+      { name: "@aws-sdk/client-s3", range: ">=3.1095.0 <4" },
     ],
   },
   discovery: {

@@ -4,7 +4,7 @@ import { Type } from "typebox";
 export const manifest = defineManifest<{ id?: string; root?: string }>()({
   contract: 2,
   requires: {
-    peers: [{ name: "@absolutejs/secure-transfer", range: ">=0.2.0 <0.5" }],
+    peers: [{ name: "@absolutejs/secure-transfer", range: ">=0.5.0 <0.6" }],
   },
   discovery: {
     audiences: ["app-developers", "security-teams"],

@@ -1,6 +1,6 @@
+import { checkPage, removeExact } from "./deletion";
 import { createHash } from "node:crypto";
 import {
-  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -14,6 +14,13 @@ import {
 } from "@absolutejs/secure-transfer";
 import type { S3SecureTransferStoreOptions } from "./index";
 
+const FORMAT = "absolutejs-receipt-frame";
+function frame(bytes: Uint8Array) {
+  const out = new Uint8Array(bytes.length + 16);
+  crypto.getRandomValues(out.subarray(0, 16));
+  out.set(bytes, 16);
+  return out;
+}
 const RECEIPT_SUFFIX = ".receipt";
 const EXPIRY = "absolutejs-receipt-expiry-ms";
 const LEASE_EXPIRY = "absolutejs-receipt-lease-expiry-ms";
@@ -86,6 +93,7 @@ const metadataFor = (input: {
   readonly leaseExpiresAt?: number;
   readonly leaseId?: string;
 }): Record<string, string> => ({
+  [FORMAT]: "1",
   [EXPIRY]: String(input.expiresAt),
   ...(input.completed ? { [COMPLETED]: "1" } : {}),
   ...(input.leaseExpiresAt === undefined
@@ -139,9 +147,11 @@ export const s3ProtectedReceiptStore = (
         throw new SecureTransferProtocolError(
           "S3 protected receipt metadata is invalid.",
         );
-      const protectedBytes = new Uint8Array(
-        await output.Body.transformToByteArray(),
-      );
+      const raw = new Uint8Array(await output.Body.transformToByteArray());
+      const format = output.Metadata?.[FORMAT];
+      if (format !== undefined && format !== "1")
+        throw new SecureTransferProtocolError("Unsupported receipt format.");
+      const protectedBytes = format === "1" ? raw.slice(16) : raw;
       if (protectedBytes.length === 0)
         throw new SecureTransferProtocolError(
           "S3 protected receipt body is empty.",
@@ -178,14 +188,14 @@ export const s3ProtectedReceiptStore = (
     try {
       const output = await options.client.send(
         new PutObjectCommand({
-          Body: input.bytes,
+          Body: frame(input.bytes),
           Bucket: options.bucket,
           IfMatch: input.expectedVersion,
           Key: input.key,
           Metadata: input.metadata,
         }),
       );
-      if (output.ETag === undefined)
+      if (!output.ETag || output.ETag === input.expectedVersion)
         throw new SecureTransferProtocolError(
           "S3 conditional receipt update did not return an ETag.",
         );
@@ -245,7 +255,7 @@ export const s3ProtectedReceiptStore = (
       try {
         await options.client.send(
           new PutObjectCommand({
-            Body: protectedBytes,
+            Body: frame(protectedBytes),
             Bucket: options.bucket,
             IfNoneMatch: "*",
             Key: receiptKey(prefix, receiptId),
@@ -296,9 +306,7 @@ export const s3ProtectedReceiptStore = (
         metadata: metadataFor({ completed: true, expiresAt: state.expiresAt }),
       });
       if (tombstone === undefined) return "conflict" as const;
-      await options.client.send(
-        new DeleteObjectCommand({ Bucket: options.bucket, Key: key }),
-      );
+      await removeExact(options, key, tombstone);
       return "removed" as const;
     },
     update: async ({
@@ -360,11 +368,14 @@ export const s3ProtectedReceiptStore = (
           Prefix: prefix,
         }),
       );
+      checkPage(page, prefix, cursor, maximumReceipts);
       let examinedReceipts = 0;
       let removedReceipts = 0;
       for (const object of page.Contents ?? []) {
         if (object.Key === undefined || !object.Key.endsWith(RECEIPT_SUFFIX))
           continue;
+        if (!/^[a-f0-9]{64}\.receipt$/u.test(object.Key.slice(prefix.length)))
+          throw new SecureTransferProtocolError("Unexpected S3 object name.");
         examinedReceipts += 1;
         try {
           const head = await options.client.send(
@@ -376,12 +387,7 @@ export const s3ProtectedReceiptStore = (
               `S3 receipt ${object.Key} is missing valid expiry metadata.`,
             );
           if (expiry <= expiresAtOrBefore) {
-            await options.client.send(
-              new DeleteObjectCommand({
-                Bucket: options.bucket,
-                Key: object.Key,
-              }),
-            );
+            await removeExact(options, object.Key, head.ETag);
             removedReceipts += 1;
           }
         } catch (error) {

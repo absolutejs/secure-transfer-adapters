@@ -5,6 +5,25 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"summary": "Verify exact conditional deletion and give every receipt lease a unique body version.",
+					"migration": {
+						"instruction": "Stop earlier writers and sweepers. Require ETag conditional updates and deletes, consistent listing and post-delete confirmation.",
+						"manual": true
+					},
+					"symbols": [
+						"s3ProtectedReceiptStore",
+						"s3SecureTransferStore",
+						"s3SecureTransferRevocationStore"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.4.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "Support Secure Transfer 0.4 and reject incomplete or out-of-scope S3 cleanup listings."
 				}

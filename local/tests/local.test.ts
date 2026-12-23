@@ -298,3 +298,44 @@ describe("a root that isn't there is never an empty store", () => {
     ).toBe(false);
   });
 });
+test("overlapping sweeps count one removal and an old receipt lock is never stolen", async () => {
+  const { root } = await surface();
+  const options = {
+    root,
+    lockTimeoutMs: 1,
+    lockRetryMs: 1,
+    maximumLockAttempts: 5,
+  };
+  const store = localProtectedReceiptStore(options);
+  await store.create({
+    receiptId: "first",
+    expiresAt: 10,
+    protectedBytes: Uint8Array.of(1),
+  });
+  const dir = join(root, ".receipts");
+  const file = (await readdir(dir)).find((x) => x.endsWith(".receipt.json"))!;
+  const lock = join(dir, file.replace(".receipt.json", ".lock"));
+  const { mkdir, utimes } = await import("node:fs/promises");
+  await mkdir(lock);
+  await utimes(lock, 1, 1);
+  const sweep = () =>
+    store.sweepExpiredReceipts({ expiresAtOrBefore: 20, maximumReceipts: 2 });
+  await expect(sweep()).rejects.toThrow();
+  expect(await readdir(dir)).toContain(file);
+  await rm(lock, { recursive: true });
+  const normal = localProtectedReceiptStore({ root });
+  const results = await Promise.all(
+    [1, 2].map(() =>
+      normal.sweepExpiredReceipts({
+        expiresAtOrBefore: 20,
+        maximumReceipts: 2,
+      }),
+    ),
+  );
+  expect(results.reduce((n, r) => n + r.removedReceipts, 0)).toBe(1);
+});
+test("missing volume cannot confirm deletion", async () => {
+  const { store, root } = await surface();
+  await rm(root, { recursive: true });
+  await expect(store.removeTransfer("missing")).rejects.toThrow();
+});

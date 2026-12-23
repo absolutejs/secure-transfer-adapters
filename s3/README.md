@@ -55,3 +55,9 @@ and scheduled lifecycle operations belong in AbsoluteJS PaaS.
 ## Secure Transfer 0.4
 
 Use a shared transactional attachment ledger with live enrollment and conversation authorization. Keep the object and receipt namespace isolated per tenant. Restart unfinished 0.3 uploads under new IDs. Preserve protected completed receipts until expiry. Authenticate the current sender and epoch before activation. Only an authorized worker should run pending object cleanup.
+
+## Migration to 0.4
+
+Stop all previous clients and sweepers. Review the Secure Transfer 0.5 inventory and isolate prefixes per tenant. Use @aws-sdk/client-s3 3.1095.0 or a later compatible 3.x release. Require a backend and SDK that enforce If-Match on DeleteObject and PutObject, return version-specific ETags and provide strongly consistent listing and reads. Verify a mismatched conditional delete leaves a disposable test object intact before enabling production. A successful delete must also pass a follow-up absence check. The worker checks the exact prefix again before returning capacity. Object versions, retention locks and delete markers can still consume provider storage.
+
+Existing unframed receipts remain readable. Every new receipt write adds a fresh 16-byte prefix and a format marker in metadata, including changes to lease ownership. All readers must upgrade together. Preserve metadata on backup and restore. Never downgrade a live namespace or reuse receipt IDs. Restart unfinished uploads with new IDs after the core inventory review.

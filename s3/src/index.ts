@@ -1,6 +1,6 @@
+import { checkPage, removeExact } from "./deletion";
 import { createHash } from "node:crypto";
 import {
-  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -208,20 +208,30 @@ export const s3SecureTransferStore = (
             throw new SecureTransferProtocolError(
               "Unexpected key in S3 cleanup listing.",
             );
-        for (const object of listed)
-          if (object.Key !== undefined)
-            await options.client.send(
-              new DeleteObjectCommand({
-                Bucket: options.bucket,
-                Key: object.Key,
-              }),
-            );
+        checkPage(page, scope, cursor, 1000);
+        for (const object of listed) {
+          const key = object.Key!;
+          const head = await options.client.send(
+            new HeadObjectCommand({ Bucket: options.bucket, Key: key }),
+          );
+          await removeExact(options, key, head.ETag);
+        }
         cursor = page.IsTruncated ? page.NextContinuationToken : undefined;
         if (page.IsTruncated && cursor === undefined)
           throw new SecureTransferProtocolError(
             "S3 returned a truncated listing without a continuation token.",
           );
       } while (cursor !== undefined);
+      const final = await options.client.send(
+        new ListObjectsV2Command({
+          Bucket: options.bucket,
+          Prefix: scope,
+          MaxKeys: 1,
+        }),
+      );
+      checkPage(final, scope, undefined, 1);
+      if (final.IsTruncated || final.Contents?.length || final.KeyCount)
+        throw new SecureTransferProtocolError("Transfer prefix is not empty.");
     },
     sweepExpired: async ({ cursor, expiresAtOrBefore, maximumRecords }) => {
       requirePositiveInteger(expiresAtOrBefore, "expiresAtOrBefore");
@@ -234,11 +244,18 @@ export const s3SecureTransferStore = (
           Prefix: prefix,
         }),
       );
+      checkPage(page, prefix, cursor, maximumRecords);
       let examinedRecords = 0;
       let removedRecords = 0;
       for (const object of page.Contents ?? []) {
         if (object.Key === undefined || !object.Key.endsWith(RECORD_SUFFIX))
           continue;
+        if (
+          !/^[a-f0-9]{64}\/\d{16}\.record$/u.test(
+            object.Key.slice(prefix.length),
+          )
+        )
+          throw new SecureTransferProtocolError("Unexpected S3 object name.");
         examinedRecords += 1;
         try {
           const head = await options.client.send(
@@ -254,12 +271,7 @@ export const s3SecureTransferStore = (
               `S3 record ${object.Key} is missing valid expiry metadata.`,
             );
           if (expiry <= expiresAtOrBefore) {
-            await options.client.send(
-              new DeleteObjectCommand({
-                Bucket: options.bucket,
-                Key: object.Key,
-              }),
-            );
+            await removeExact(options, object.Key, head.ETag);
             removedRecords += 1;
           }
         } catch (error) {

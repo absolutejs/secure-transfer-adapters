@@ -22,7 +22,7 @@ type Stored = {
 const fakeS3 = () => {
   const objects = new Map<string, Stored>();
   const commands: unknown[] = [];
-  let version = 0;
+
   const send = async (command: unknown): Promise<unknown> => {
     commands.push(command);
     if (command instanceof PutObjectCommand) {
@@ -46,8 +46,10 @@ const fakeS3 = () => {
         command.input.IfMatch === undefined
       )
         throw new Error("conditional creation or update was not required");
-      version += 1;
-      const etag = `\"etag-${version}\"`;
+
+      const etag = JSON.stringify(
+        Buffer.from(command.input.Body as Uint8Array).toString("hex"),
+      );
       objects.set(key, {
         body: new Uint8Array(command.input.Body as Uint8Array),
         etag,
@@ -78,6 +80,13 @@ const fakeS3 = () => {
       return { ETag: stored.etag, Metadata: stored.metadata };
     }
     if (command instanceof DeleteObjectCommand) {
+      if (
+        !command.input.IfMatch ||
+        objects.get(command.input.Key!)?.etag !== command.input.IfMatch
+      )
+        throw Object.assign(Error("stale"), {
+          $metadata: { httpStatusCode: 412 },
+        });
       objects.delete(command.input.Key!);
       return {};
     }
@@ -481,5 +490,83 @@ test("cleanup refuses unrelated keys and incomplete pages before deletion", asyn
     const store = s3SecureTransferStore({ bucket: "fixture", client });
     await expect(store.removeTransfer("one")).rejects.toThrow();
     expect(deletes).toBe(0);
+  }
+});
+test("competing receipt workers cannot both lease identical protected bytes", async () => {
+  const s = fakeS3();
+  const store = s3ProtectedReceiptStore({ bucket: "b", client: s.client });
+  const receiptId = "claim";
+  await store.create({
+    receiptId,
+    protectedBytes: Uint8Array.of(7),
+    expiresAt: 1000,
+  });
+  const claims = await Promise.all(
+    ["one", "two"].map((leaseId) =>
+      store.acquire({ receiptId, now: 100, leaseId, leaseExpiresAt: 200 }),
+    ),
+  );
+  expect(claims.filter((r) => r.status === "acquired")).toHaveLength(1);
+  expect(claims.filter((r) => r.status === "busy")).toHaveLength(1);
+  const acquired = claims.find((r) => r.status === "acquired");
+  if (acquired?.status === "acquired")
+    expect(acquired.protectedBytes).toEqual(Uint8Array.of(7));
+});
+test("cleanup rejects unconfirmed deletes and out-of-scope sweep pages", async () => {
+  const s = fakeS3();
+  const client = {
+    send: async (c: unknown) =>
+      c instanceof DeleteObjectCommand ? {} : s.client.send(c as never),
+  } as unknown as Pick<S3Client, "send">;
+  const store = s3SecureTransferStore({ bucket: "b", client });
+  await store.putRecord({
+    bytes: Uint8Array.of(1),
+    expiresAt: 20,
+    recordIndex: 0,
+    transferId: "a",
+  });
+  await expect(store.removeTransfer("a")).rejects.toThrow();
+  let heads = 0;
+  const invalid = {
+    send: async (c: unknown) => {
+      if (c instanceof HeadObjectCommand) heads++;
+      return { IsTruncated: false, Contents: [{ Key: "foreign/file.record" }] };
+    },
+  } as unknown as Pick<S3Client, "send">;
+  await expect(
+    s3SecureTransferStore({ bucket: "b", client: invalid }).sweepExpired({
+      expiresAtOrBefore: 30,
+      maximumRecords: 1,
+    }),
+  ).rejects.toThrow();
+  expect(heads).toBe(0);
+});
+test("the installed SDK serializes conditional deletion without a network request", async () => {
+  const { S3Client } = await import("@aws-sdk/client-s3");
+  let match: string | undefined;
+  const sdk = new S3Client({
+    region: "us-east-1",
+    credentials: { accessKeyId: "fixture", secretAccessKey: "fixture" },
+    maxAttempts: 1,
+    requestHandler: {
+      handle: async (request: { headers: Record<string, string> }) => {
+        match = request.headers["if-match"];
+        return {
+          response: { statusCode: 204, headers: {}, body: new Uint8Array() },
+        };
+      },
+    },
+  });
+  try {
+    await sdk.send(
+      new DeleteObjectCommand({
+        Bucket: "fixture",
+        Key: "record",
+        IfMatch: '"expected"',
+      }),
+    );
+    expect(match).toBe('"expected"');
+  } finally {
+    sdk.destroy();
   }
 });

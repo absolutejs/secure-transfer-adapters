@@ -46,3 +46,7 @@ revocation check answer "not revoked" or a read answer "not found".
 ## Secure Transfer 0.4
 
 Use a shared transactional attachment ledger with live enrollment and conversation authorization. Keep the object and receipt namespace isolated per tenant. Restart unfinished 0.3 uploads under new IDs. Preserve protected completed receipts until expiry. Authenticate the current sender and epoch before activation. Only an authorized worker should run pending object cleanup.
+
+## Migration to 0.4
+
+Stop all earlier workers. Complete the Secure Transfer 0.5 inventory and assign separate private roots per tenant. Verify the correct volume is mounted before enabling writes and cleanup. A missing root cannot confirm transfer removal. Receipt sweeps acquire the same exclusive directory lock as other changes. The lock timeout bounds waiting. An old lock remains authoritative regardless of its age. To recover, stop the former worker, verify no filesystem operation remains, back up the receipt and remove only the reviewed lock directory offline. Retain the evidence with the operation record. Keep IDs permanently reserved.
