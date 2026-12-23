@@ -42,3 +42,7 @@ Create each `root` before the app starts. A file that isn't there means "not
 stored" only when its root exists, so a missing root (a typo, or a volume that
 isn't mounted yet) throws `SecureTransferConfigurationError`. It never makes a
 revocation check answer "not revoked" or a read answer "not found".
+
+## Secure Transfer 0.4
+
+Use a shared transactional attachment ledger with live enrollment and conversation authorization. Keep the object and receipt namespace isolated per tenant. Restart unfinished 0.3 uploads under new IDs. Preserve protected completed receipts until expiry. Authenticate the current sender and epoch before activation. Only an authorized worker should run pending object cleanup.

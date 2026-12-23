@@ -177,16 +177,38 @@ export const s3SecureTransferStore = (
       }
     },
     removeTransfer: async (transferId) => {
+      const scope = transferPrefix(prefix, transferId);
+      const seen = new Set<string>();
       let cursor: string | undefined;
       do {
         const page = await options.client.send(
           new ListObjectsV2Command({
             Bucket: options.bucket,
             ...(cursor === undefined ? {} : { ContinuationToken: cursor }),
-            Prefix: transferPrefix(prefix, transferId),
+            Prefix: scope,
           }),
         );
-        for (const object of page.Contents ?? [])
+        if (
+          typeof page.IsTruncated !== "boolean" ||
+          (page.IsTruncated &&
+            (!page.NextContinuationToken ||
+              seen.has(page.NextContinuationToken)))
+        )
+          throw new SecureTransferProtocolError(
+            "Incomplete or repeated S3 cleanup listing.",
+          );
+        if (page.NextContinuationToken) seen.add(page.NextContinuationToken);
+        const listed = page.Contents ?? [];
+        for (const { Key } of listed)
+          if (
+            !Key ||
+            !Key.startsWith(scope) ||
+            !/^\d{16}\.record$/.test(Key.slice(scope.length))
+          )
+            throw new SecureTransferProtocolError(
+              "Unexpected key in S3 cleanup listing.",
+            );
+        for (const object of listed)
           if (object.Key !== undefined)
             await options.client.send(
               new DeleteObjectCommand({

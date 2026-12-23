@@ -63,6 +63,7 @@ describe("local secure-transfer storage", () => {
       transferId: "../../still-contained",
     });
     await store.removeTransfer("../../still-contained");
+    await store.removeTransfer("../../still-contained");
     expect(
       await store.getRecord({
         recordIndex: 0,

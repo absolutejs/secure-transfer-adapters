@@ -7,6 +7,12 @@ export const manifest = defineManifest<{
   prefix?: string;
 }>()({
   contract: 2,
+  requires: {
+    peers: [
+      { name: "@absolutejs/secure-transfer", range: ">=0.2.0 <0.5" },
+      { name: "@aws-sdk/client-s3", range: ">=3.700.0 <4" },
+    ],
+  },
   discovery: {
     audiences: ["app-developers", "security-teams", "platform-engineers"],
     intents: [
@@ -29,7 +35,7 @@ export const manifest = defineManifest<{
     description:
       "Conditional-write S3 and R2 storage adapter with bounded expiry sweeps for AbsoluteJS secure transfer.",
     docsUrl:
-      "https://github.com/absolutejs/secure-transfer-adapters/tree/master/s3",
+      "https://github.com/absolutejs/secure-transfer-adapters/tree/main/s3",
     name: "@absolutejs/secure-transfer-s3",
     tagline: "Store encrypted records without overwrite races.",
   },

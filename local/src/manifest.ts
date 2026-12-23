@@ -3,6 +3,9 @@ import { Type } from "typebox";
 
 export const manifest = defineManifest<{ id?: string; root?: string }>()({
   contract: 2,
+  requires: {
+    peers: [{ name: "@absolutejs/secure-transfer", range: ">=0.2.0 <0.5" }],
+  },
   discovery: {
     audiences: ["app-developers", "security-teams"],
     intents: [
@@ -24,7 +27,7 @@ export const manifest = defineManifest<{ id?: string; root?: string }>()({
     description:
       "Atomic local-filesystem storage adapter with bounded expiry sweeps for AbsoluteJS secure transfer.",
     docsUrl:
-      "https://github.com/absolutejs/secure-transfer-adapters/tree/master/local",
+      "https://github.com/absolutejs/secure-transfer-adapters/tree/main/local",
     name: "@absolutejs/secure-transfer-local",
     tagline: "Keep encrypted transfer records local and collision-safe.",
   },

@@ -5,6 +5,16 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Verify compatibility with Secure Transfer 0.4 and its protected completion receipts."
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.3.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "security",
 					"summary": "A missing root (a typo, or a volume that isn't mounted) made every revocation check answer 'not revoked' and every read 'not found'; it now throws SecureTransferConfigurationError. Create the root before the app starts",
 					"symbols": [

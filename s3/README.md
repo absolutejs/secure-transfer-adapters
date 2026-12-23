@@ -51,3 +51,7 @@ download authorization fails safely only when clients can trust this state. Run
 
 Cloud credentials and paid object storage are bring-your-own. Managed credentials
 and scheduled lifecycle operations belong in AbsoluteJS PaaS.
+
+## Secure Transfer 0.4
+
+Use a shared transactional attachment ledger with live enrollment and conversation authorization. Keep the object and receipt namespace isolated per tenant. Restart unfinished 0.3 uploads under new IDs. Preserve protected completed receipts until expiry. Authenticate the current sender and epoch before activation. Only an authorized worker should run pending object cleanup.

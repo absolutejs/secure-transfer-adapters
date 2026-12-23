@@ -223,6 +223,7 @@ describe("S3 secure-transfer storage", () => {
       transferId: "keep-me",
     });
     await store.removeTransfer("remove-me");
+    await store.removeTransfer("remove-me");
     expect(
       await store.getRecord({ recordIndex: 0, transferId: "remove-me" }),
     ).toBeUndefined();
@@ -460,4 +461,25 @@ describe("a bucket that can't be read is never an empty store", () => {
       await store.has({ descriptorHash: hash, transferId: "transfer-one" }),
     ).toBe(false);
   });
+});
+test("cleanup refuses unrelated keys and incomplete pages before deletion", async () => {
+  for (const page of [
+    {
+      Contents: [{ Key: "other/0000000000000000.record" }],
+      IsTruncated: false,
+    },
+    { Contents: [], IsTruncated: true },
+    {},
+  ]) {
+    let deletes = 0;
+    const client = {
+      send: async (command: unknown) => {
+        if (command instanceof DeleteObjectCommand) deletes++;
+        return page;
+      },
+    } as unknown as Pick<S3Client, "send">;
+    const store = s3SecureTransferStore({ bucket: "fixture", client });
+    await expect(store.removeTransfer("one")).rejects.toThrow();
+    expect(deletes).toBe(0);
+  }
 });
