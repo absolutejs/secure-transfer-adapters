@@ -1,6 +1,6 @@
 {
   "name": "@absolutejs/secure-transfer-s3",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Atomic AWS S3 and Cloudflare R2 storage adapter for @absolutejs/secure-transfer.",
   "type": "module",
   "license": "Apache-2.0",
@@ -28,7 +28,8 @@
       "import": "./dist/manifest.js",
       "default": "./dist/manifest.js"
     },
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./diagnostics": "./diagnostics.mjs"
   },
   "files": [
     "CHANGELOG.md",
@@ -36,7 +37,8 @@
     "README.md",
     "SECURITY.md",
     "changelog.json",
-    "dist"
+    "dist",
+    "diagnostics.mjs"
   ],
   "publishConfig": {
     "access": "public"
@@ -68,6 +70,8 @@
     "typescript": "5.9.3"
   },
   "absolutejs": {
-    "manifestContract": 2
+    "manifestContract": 2,
+    "doctorContract": 1,
+    "doctorHostChecks": true
   }
 }
