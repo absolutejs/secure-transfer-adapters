@@ -5,12 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline secure-transfer-local diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.4.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
-					"summary": "Serialize receipt sweeps, preserve paused workers and verify local removal.",
 					"migration": {
 						"instruction": "Stop old workers. Review abandoned lock directories offline and configure a mounted tenant root before cutover.",
 						"manual": true
 					},
+					"summary": "Serialize receipt sweeps, preserve paused workers and verify local removal.",
 					"symbols": [
 						"localProtectedReceiptStore",
 						"localSecureTransferStore"

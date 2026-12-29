@@ -5,12 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline secure-transfer-s3 diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.4.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
-					"summary": "Verify exact conditional deletion and give every receipt lease a unique body version.",
 					"migration": {
 						"instruction": "Stop earlier writers and sweepers. Require ETag conditional updates and deletes, consistent listing and post-delete confirmation.",
 						"manual": true
 					},
+					"summary": "Verify exact conditional deletion and give every receipt lease a unique body version.",
 					"symbols": [
 						"s3ProtectedReceiptStore",
 						"s3SecureTransferStore",
